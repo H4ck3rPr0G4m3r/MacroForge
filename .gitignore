@@ -1,0 +1,33 @@
+# --- OS / Editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- Rust ---
+/target/
+**/*.rs.bk
+
+# --- Node / Frontend / Bridge ---
+node_modules/
+ui/node_modules/
+bridge/node_modules/
+ui/dist/
+bridge/dist/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Environment / local secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Misc build/cache ---
+.cache/
+.tmp/
+*.tmp
