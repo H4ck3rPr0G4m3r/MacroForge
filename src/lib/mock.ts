@@ -92,28 +92,8 @@ export function createMockBackend(): Backend {
     { at_ms: Date.now() - 30_000, macro_id: "m1", macro_name: "Type my email", part: "actions", error: null },
   ];
   const statusListeners = new Set<(s: Status) => void>();
-  const capturedListeners = new Set<(c: string) => void>();
   const activityListeners = new Set<(a: Activity) => void>();
   const emit = () => statusListeners.forEach((cb) => cb({ ...status }));
-  let detach: (() => void) | null = null;
-
-  const finishCapture = (chord: string) => {
-    detach?.();
-    detach = null;
-    status = { ...status, capturing: false };
-    capturedListeners.forEach((cb) => cb(chord));
-    emit();
-  };
-
-  const browserKeyName = (e: KeyboardEvent): string | null => {
-    if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return null;
-    if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
-    if (/^Digit\d$/.test(e.code)) return e.code.slice(5);
-    if (/^F\d+$/.test(e.code)) return e.code;
-    const map: Record<string, string> = { ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
-    return map[e.code] ?? e.code;
-  };
-
   return {
     async getSnapshot() {
       return {
@@ -155,33 +135,12 @@ export function createMockBackend(): Backend {
       status = { ...status, paused };
       emit();
     },
+    // Key capture itself is handled by the window listener in store.ts.
     async startCapture() {
       status = { ...status, capturing: true };
       emit();
-      const onKey = (e: KeyboardEvent) => {
-        const key = browserKeyName(e);
-        if (!key) return;
-        e.preventDefault();
-        const mods = [e.ctrlKey && "Ctrl", e.shiftKey && "Shift", e.altKey && "Alt", e.metaKey && "Win"].filter(Boolean);
-        finishCapture([...mods, key].join("+"));
-      };
-      const onMouse = (e: MouseEvent) => {
-        const names: Record<number, string> = { 1: "MouseMiddle", 3: "Mouse4", 4: "Mouse5" };
-        if (names[e.button]) {
-          e.preventDefault();
-          finishCapture(names[e.button]);
-        }
-      };
-      window.addEventListener("keydown", onKey, true);
-      window.addEventListener("mousedown", onMouse, true);
-      detach = () => {
-        window.removeEventListener("keydown", onKey, true);
-        window.removeEventListener("mousedown", onMouse, true);
-      };
     },
     async cancelCapture() {
-      detach?.();
-      detach = null;
       status = { ...status, capturing: false };
       emit();
     },
@@ -214,9 +173,8 @@ export function createMockBackend(): Backend {
       activityListeners.add(cb);
       return () => activityListeners.delete(cb);
     },
-    async onCaptured(cb) {
-      capturedListeners.add(cb);
-      return () => capturedListeners.delete(cb);
+    async onCaptured() {
+      return () => {};
     },
   };
 }

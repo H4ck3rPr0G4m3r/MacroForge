@@ -255,6 +255,7 @@ impl Core {
             }
             Msg::Hook(HookEvent::PauseHotkey) => self.set_paused(!self.status.paused),
             Msg::Hook(HookEvent::Captured(chord)) => {
+                log::info!("captured {chord}");
                 self.status.capturing = false;
                 (self.sink)(UiEvent::Captured(chord));
                 self.publish();
@@ -274,6 +275,7 @@ impl Core {
             Msg::SetPaused(p) => self.set_paused(p),
             Msg::StartCapture => {
                 if let Some(h) = &self.hook {
+                    log::info!("key capture started");
                     h.set_capture(true);
                     self.status.capturing = true;
                     self.publish();

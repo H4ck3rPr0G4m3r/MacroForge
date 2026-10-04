@@ -192,13 +192,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
+            // The UI saves pending edits on close-request and then destroys the window.
+            // Acting on Destroyed (not CloseRequested) lets that save finish first.
+            if let tauri::WindowEvent::Destroyed = event {
                 let app = window.app_handle();
                 let to_tray = app.try_state::<AppState>().map(|s| s.config().settings.close_to_tray).unwrap_or(true);
                 if !to_tray {
                     quit(app);
                 }
-                // Otherwise the window is destroyed and the app keeps running in the tray.
+                // Otherwise the app keeps running in the tray without a WebView.
             }
         })
         .build(tauri::generate_context!())
