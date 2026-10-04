@@ -1,104 +1,25 @@
-# --- OS / Editor ---
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# --- Rust ---
-/target/
-**/*.rs.bk
-
-# --- Node / Frontend / Bridge ---
+# Dependencies
 node_modules/
-ui/node_modules/
-bridge/node_modules/
-ui/dist/
-bridge/dist/
+
+# Build output
+dist/
+target/
+src-tauri/gen/schemas/
 *.tsbuildinfo
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# --- Environment / local secrets ---
-.env
-.env.*
-!.env.example
-
-# --- Misc build/cache ---
-.cache/
-.tmp/
-*.tmp
-
-# --- Binaries / Executables ---
-*.exe
-*.dll
-*.so
-*.dylib
-
-# Rust release artifacts (leave target/ ignored; ignore common release artifacts too)
-/target/
-**/target/
-**/*.rlib
-
-# Cargo workspace / lock files (keep Cargo.toml but ignore Cargo.lock for libs if desired)
-Cargo.lock
-
-# VS Code & IDE
-.vscode/
-.idea/
 
 # Logs
-logs/
 *.log
-
-# Node / frontend / bridge artifacts
-node_modules/
-bridge/node_modules/
-ui/node_modules/
-ui/dist/
-bridge/dist/
-build/
-dist/
-*.tgz
-
-# TypeScript cache
-*.tsbuildinfo
-
-# NPM/Yarn
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 
-# Environment files
+# Environment
 .env
 .env.*
 !.env.example
 
-# macOS
-.DS_Store
-
-# Windows
-Thumbs.db
-
-# Editor swap files
+# Editors / OS
+.vscode/
+.idea/
 *.swp
 *.swo
-
-# Temporary files
-*.tmp
-.cache/
-
-# Generated files from build tools
-/.parcel-cache
-.next/
-.nuxt/
-
-# Misc
-/.idea/
-.history/
-.vscode/
-
+.DS_Store
+Thumbs.db

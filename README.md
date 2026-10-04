@@ -1,89 +1,99 @@
-# MacroForge (Windows-first)
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="96" alt=""></p>
 
-MacroForge uses a split architecture:
+<h1 align="center">MacroForge</h1>
 
-- **Rust engine** (`macroforge`) for 24/7 macro execution and global keyboard hooks.
-- **Node bridge API** (`bridge`) for daemon lifecycle + config management.
-- **React UI** (`ui`) for a modern, user-friendly control center.
+<p align="center">Keyboard and mouse macros for Windows. Tap, hold, double tap, autofire and toggle on any key or mouse button, with per-game profiles.</p>
 
-This keeps performance-critical runtime in Rust while making the interface fully non-Rust.
+---
 
-## What you get
+## Install
 
-- Global key-bound macros
-- Keyboard + mouse emulation actions
-- External command/script execution
-- Tap-vs-hold mode where **hold action fires while key is still pressed**
-- Noob-friendly macro builder
-- Advanced JSON studio for power users
-- Daemon start/stop/status controls
-- Config import/export
+1. Open the [latest release](../../releases/latest).
+2. Download **`MacroForge_x.y.z_x64-setup.exe`** and run it. It installs for your user only, so no admin rights are needed.
+   Prefer not to install anything? Download **`MacroForge-portable.exe`** and run it from anywhere.
+3. Windows SmartScreen may warn about an unrecognised app because MacroForge isn't code-signed yet. Click **More info**, then **Run anyway**.
 
-## Project structure
+MacroForge needs the Microsoft Edge WebView2 runtime. It ships with Windows 10 (recent updates) and 11, and the installer adds it if it's missing.
 
-- `src/main.rs` — Rust macro engine daemon
-- `bridge/src/index.ts` — API service used by UI
-- `ui/src/App.tsx` — Main web UI
+## Using it
 
-## Requirements
+- **Make a macro:** click **New**, then **Record** and press the key, combo or mouse button that should start it. Add steps with **Add action**.
+- **Pick how it triggers:**
 
-- Windows
-- Rust toolchain (`rustup`, `cargo`)
-- Node.js 18+
+  | Mode | What happens |
+  |---|---|
+  | **Press** | Runs once when the key goes down. |
+  | **Tap / Hold** | Quick press runs *Tap*. Holding past the threshold runs *Hold* immediately, while the key is still down. Optional *Double tap*, *Release after hold*, and repeating hold. |
+  | **While held** | Repeats for as long as the key is held (autofire). |
+  | **Toggle** | First press starts repeating, the next press stops. |
 
-## Run locally
+- **Block the key** (on by default) stops the trigger from also reaching the game or app. Turn it off when the game still needs to see the key.
+- **Test** runs the actions after a 3 second countdown, so you can switch to the window you want to test in.
+- Everything **saves automatically**. **Ctrl+Z** / **Ctrl+Y** undo and redo any change.
+- **Pause everything** with **Ctrl+Shift+F12** (changeable in Settings), the button at the bottom left, or the tray menu. Pausing also stops anything that's running and releases held keys.
+- Triggers rest while the MacroForge window itself is focused, so you can edit without setting anything off.
 
-### 1) Build the Rust daemon
+### Let an AI write your macros
 
-- `cargo build`
+1. Click **Copy AI prompt** (top right) and paste it into ChatGPT, Claude, Gemini or any chat AI. Describe what you want, or let the AI ask you.
+2. Copy the AI's whole answer, open **Write with AI**, and paste it into step 2.
+3. Check the preview and click **Add**. Macros whose key is already used are added switched off, so nothing clashes.
 
-### 2) Start bridge API
+### Profiles and games
 
-- `cd bridge`
-- `npm install`
-- `npm run dev`
+Each profile has its own macros. In **Profile settings**, add the games or apps a profile belongs to (or pick one from your open windows). While one of them is focused, that profile becomes active automatically. Everywhere else the default profile is used.
 
-Bridge default URL: `http://localhost:8787`
+### Running in the background
 
-### 3) Start the web UI
+Closing the window keeps MacroForge running in the tray (turn this off in Settings if you prefer). The window is fully unloaded when closed: in the tray, MacroForge uses about 3 MB of memory and no measurable CPU while idle. Turn on **Start with Windows** in Settings to have it start quietly at sign-in.
 
-- `cd ui`
-- `npm install`
-- `npm run dev`
+## Troubleshooting
 
-UI default URL: `http://localhost:5173`
+- **Macros do nothing in one specific game:** the game probably runs as administrator, and Windows blocks normal apps from sending input to it. Use **Settings > Restart as admin**.
+- **A key isn't registered by a game:** raise **Key press length** in Settings (try 30 to 50 ms), or add short **Wait** steps between actions.
+- **Anti-cheat:** some online games forbid input automation. Check the game's rules before using macros there.
+- **Something broke:** logs are in `%LOCALAPPDATA%\MacroForge\logs`. **Settings > Open data folder** takes you there.
 
-Use the UI top bar controls to start/stop the Rust daemon.
+## Your data
 
-## Config and PID locations
+Everything lives in `%LOCALAPPDATA%\MacroForge`:
 
-- Config: `%LOCALAPPDATA%\MacroForge\config.json`
-- PID: `%LOCALAPPDATA%\MacroForge\daemon.pid`
+- `config.json`: your profiles and macros. It's written atomically. If it's ever unreadable, it's backed up next to itself and defaults are loaded instead of losing it.
+- `logs\`: a small rotating log file.
 
-## Tap vs hold behavior
+Configs from MacroForge 0.x are upgraded automatically, and the original is kept as `config.v1.backup.json`. Upgraded macros keep the old behaviour of not blocking their trigger key.
 
-For `tap_vs_hold`:
+## Building from source
 
-- Timing starts on key press.
-- If hold threshold is reached while key is still down, `on_hold` runs immediately.
-- On key release:
-  - if hold already fired: no tap action
-  - if hold did not fire: `on_tap` runs
+Requirements: Windows, [Rust](https://rustup.rs) (stable, MSVC toolchain), Node.js 20+, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
-This guarantees tap and hold branches do not collide.
+```sh
+npm install
+npm run app:dev     # run with hot reload
+npm run app:build   # build the exe and installer into src-tauri/target/release
+```
 
-## Action types supported by Rust engine
+Checks:
 
-- `key_tap`
-- `key_chord`
-- `text`
-- `delay`
-- `mouse_move`
-- `mouse_click`
-- `mouse_scroll`
-- `run_command`
+```sh
+npm run typecheck && npm test
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
 
-## Notes
+`npm run dev` runs the UI in a normal browser against an in-memory mock backend, which is handy for UI work.
 
-- Bridge tries `target/debug/macroforge.exe --daemon` first.
-- If missing, bridge falls back to `cargo run -- --daemon`.
+### How it works
+
+```
+src-tauri/            Rust: the app process
+  src/engine/hook.rs    low-level keyboard/mouse hooks on a dedicated thread (O(1), never blocks)
+  src/engine/machine.rs tap / hold / double tap / toggle state machine (pure, unit tested)
+  src/engine/runner.rs  cancellable action runner
+  src/engine/output.rs  SendInput (scancodes), program launching
+  src/engine/mod.rs     engine thread: timers, runs, profiles, pause
+  src/config.rs         config schema, validation, migration, import parsing
+  src/keys.rs           key names and chords
+src/                  React UI (Vite)
+```
+
+The engine thread sleeps on a channel and only wakes for input that matches a trigger, or for a pending tap/hold decision. The mouse hook is only installed while a mouse trigger or key recording needs it. Pushing a `v*` tag builds and publishes a release through GitHub Actions.

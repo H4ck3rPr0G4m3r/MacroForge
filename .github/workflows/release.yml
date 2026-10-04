@@ -1,0 +1,51 @@
+name: Release
+
+# Push a tag like v1.0.0 to publish a release with the installer and a portable exe.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - name: Build and publish installer
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: MacroForge ${{ github.ref_name }}
+          releaseBody: |
+            **Download `MacroForge_*_x64-setup.exe`** and run it. No admin rights needed.
+            Prefer no install? Grab `MacroForge-portable.exe` instead.
+
+            Windows may show a SmartScreen warning because the app isn't code-signed yet: click "More info" then "Run anyway".
+          releaseDraft: false
+          prerelease: false
+
+      - name: Attach portable exe
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp src-tauri/target/release/macroforge.exe MacroForge-portable.exe
+          gh release upload "${{ github.ref_name }}" MacroForge-portable.exe --clobber
