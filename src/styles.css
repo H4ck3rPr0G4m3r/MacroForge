@@ -1410,6 +1410,48 @@ p {
   background: var(--accent-soft);
 }
 
+/* Unfinished macro. Dashed, like the empty trigger and action slots it points at. */
+.setup-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: var(--r-sm);
+  border: 1px dashed var(--line-strong);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.setup-hint .grow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.setup-hint ul {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-hint li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+}
+
+.setup-hint li.done {
+  color: var(--text-2);
+}
+
+.setup-hint li.done svg {
+  color: var(--ok);
+}
+
 .toasts {
   position: fixed;
   z-index: 40;
