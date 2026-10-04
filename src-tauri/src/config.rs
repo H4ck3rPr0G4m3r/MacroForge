@@ -362,6 +362,9 @@ fn validate_macro(m: &Macro, base: &str) -> Vec<Issue> {
         issues.push(Issue::warn(format!("{base}.name"), "has no name"));
     }
     match Chord::parse(&m.trigger) {
+        // A macro without a trigger is an unfinished draft: the engine skips it, so it
+        // must not block saving the rest of the config.
+        Err(e) if m.trigger.trim().is_empty() => issues.push(Issue::warn(format!("{base}.trigger"), e)),
         Err(e) => issues.push(Issue::err(format!("{base}.trigger"), e)),
         Ok(chord) => {
             if (chord.key == 0x01 || chord.key == 0x02) && m.block {
@@ -769,6 +772,16 @@ mod tests {
     fn mouse_left_trigger_must_not_block() {
         let m = Macro { trigger: "MouseLeft".into(), ..Macro::default() };
         assert!(validate_macro(&m, "m").iter().any(|i| i.error && i.path == "m.block"));
+    }
+
+    #[test]
+    fn new_macro_without_trigger_does_not_block_saving() {
+        let mut cfg = Config::default();
+        cfg.profiles[0].macros.push(Macro { trigger: String::new(), enabled: true, ..Macro::default() });
+        cfg.profiles[0].macros.push(Macro { trigger: "Ctrl+".into(), ..Macro::default() });
+        let issues = validate(&cfg);
+        assert!(issues.iter().any(|i| !i.error && i.path == "profiles[0].macros[1].trigger"));
+        assert!(issues.iter().any(|i| i.error && i.path == "profiles[0].macros[2].trigger"));
     }
 
     #[test]

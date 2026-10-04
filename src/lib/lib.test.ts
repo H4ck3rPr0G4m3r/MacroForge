@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { joinArgs, splitArgs } from "../components/ActionList";
 import { ACTIONS, defaultAction, describeAction, issuesForMacro, locateIssues, newMacro } from "./model";
+import { createMockBackend } from "./mock";
 import { buildPrompt } from "./prompt";
 import type { ActionType, Config, KeyInfo } from "./types";
 
@@ -70,5 +71,16 @@ describe("model", () => {
     expect(issuesForMacro(issues, cfg, "b").map((i) => i.field)).toEqual(["tap[2]"]);
     expect(issuesForMacro(issues, cfg, "a").map((i) => i.field)).toEqual([""]);
     expect(issues[2].macroIndex).toBeNull();
+  });
+});
+
+describe("new macro drafts", () => {
+  it("save without errors while the trigger and actions are still empty", async () => {
+    const api = createMockBackend();
+    const { config } = await api.getSnapshot();
+    config.profiles[0].macros.push(newMacro());
+    const res = await api.saveConfig(config);
+    expect(res.issues.every((i) => !i.error)).toBe(true);
+    expect(res.issues.map((i) => i.message)).toEqual(["no key set", "has no actions yet"]);
   });
 });

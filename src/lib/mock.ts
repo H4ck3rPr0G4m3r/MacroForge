@@ -3,7 +3,7 @@
 
 import type { Backend } from "./api";
 import type { Activity, Config, Issue, KeyGroup, KeyInfo, Macro, Status } from "./types";
-import { newMacro } from "./model";
+import { actionCount, newMacro } from "./model";
 
 function keyList(): KeyInfo[] {
   const k = (group: KeyGroup, names: string[]) => names.map((name) => ({ name, group, aliases: [] }));
@@ -65,7 +65,8 @@ function mockIssues(cfg: Config): Issue[] {
     const seen = new Map<string, string>();
     p.macros.forEach((m, mi) => {
       const base = `profiles[${pi}].macros[${mi}]`;
-      if (!m.trigger.trim()) issues.push({ path: `${base}.trigger`, message: "no key set", error: true });
+      if (!m.trigger.trim()) issues.push({ path: `${base}.trigger`, message: "no key set", error: false });
+      if (m.enabled && !actionCount(m)) issues.push({ path: base, message: "has no actions yet", error: false });
       if (m.enabled && m.trigger) {
         const k = m.trigger.toLowerCase();
         const other = seen.get(k);

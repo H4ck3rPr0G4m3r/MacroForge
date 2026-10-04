@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  CheckCircleIcon,
+  CircleDashedIcon,
   CopyIcon,
   HandTapIcon,
   LightningIcon,
@@ -20,6 +22,7 @@ import {
   MODES,
   MODE_ORDER,
   PART_LABEL,
+  actionCount,
   defaultAction,
   fieldIssue,
   issuesForMacro,
@@ -360,6 +363,43 @@ function TestButton({ m }: { m: Macro }) {
   );
 }
 
+/**
+ * Neutral checklist for a macro that isn't finished yet. Replaces the "no key set" and
+ * "no actions yet" warnings, which read as errors on a macro that was just created.
+ */
+function SetupHint({ m }: { m: Macro }) {
+  const hasTrigger = m.trigger.trim() !== "";
+  const hasActions = actionCount(m) > 0;
+  if (hasTrigger && hasActions) return null;
+  const text = !hasTrigger && !hasActions
+    ? "Set a trigger key and add an action to get started."
+    : !hasTrigger
+      ? "Set a trigger key so this macro can run."
+      : "Add an action so the trigger does something.";
+  const steps = [
+    { label: "Trigger key", done: hasTrigger },
+    { label: "First action", done: hasActions },
+  ];
+  return (
+    <div className="setup-hint" role="status">
+      <span className="grow">{text}</span>
+      <ul>
+        {steps.map((s) => (
+          <li key={s.label} className={s.done ? "done" : undefined}>
+            {s.done ? <CheckCircleIcon size={15} weight="fill" /> : <CircleDashedIcon size={15} />}
+            {s.label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Warnings that only mean "not filled in yet"; SetupHint covers them. */
+function isDraftWarning(i: { error: boolean; field: string }): boolean {
+  return !i.error && (i.field === "trigger" || i.field === "");
+}
+
 export function MacroEditor() {
   const m = useMacro();
   const config = useStore((s) => s.config);
@@ -368,7 +408,10 @@ export function MacroEditor() {
   const { editMacro, duplicateMacro, deleteMacro } = useStore.getState();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const issues = useMemo(() => (m && config ? issuesForMacro(allIssues, config, m.id) : []), [allIssues, config, m]);
+  const issues = useMemo(
+    () => (m && config ? issuesForMacro(allIssues, config, m.id).filter((i) => !isDraftWarning(i)) : []),
+    [allIssues, config, m],
+  );
   if (!m) return <NoMacro />;
 
   const issueFor = (f: string) => fieldIssue(issues, f)?.message;
@@ -402,6 +445,8 @@ export function MacroEditor() {
           <TrashIcon size={16} />
         </button>
       </div>
+
+      <SetupHint m={m} />
 
       {general.map((i, n) => (
         <div key={n} className={`banner ${i.error ? "danger" : "warn"}`}>
