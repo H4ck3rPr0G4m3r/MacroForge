@@ -289,7 +289,10 @@ pub mod tests {
         let j = job(vec![Action::Scroll { amount: 1, horizontal: false }, Action::Delay { ms: 60_000 }], true);
         let (r, c) = (rec.clone(), cancel.clone());
         let t = std::thread::spawn(move || execute(&j, &*r, &c));
-        std::thread::sleep(Duration::from_millis(30));
+        let waited = Instant::now();
+        while rec.log.lock().unwrap().is_empty() && waited.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         let started = Instant::now();
         cancel.cancel();
         t.join().unwrap().unwrap();
