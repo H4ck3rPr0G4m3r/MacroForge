@@ -15,6 +15,10 @@ function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const k0 = e.key.toLowerCase();
+      // Leave native undo/redo alone while typing in a text field.
+      if ((k0 === "z" || k0 === "y") && t && (t.closest("input, textarea") || t.isContentEditable)) return;
       const s = useStore.getState();
       const k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) {
