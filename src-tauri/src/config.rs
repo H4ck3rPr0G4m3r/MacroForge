@@ -587,13 +587,18 @@ impl Store {
     }
 
     pub fn load(&self) -> Loaded {
-        let raw = match fs::read_to_string(&self.file) {
-            Ok(raw) => raw,
-            Err(_) => {
+        let raw = match fs::read(&self.file) {
+            Ok(bytes) => decode_text(&bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 let config = Config::default();
                 let notice = self.save(&config).err().map(|e| format!("Could not create config file: {e}"));
                 return Loaded { config, notice };
             }
+            Err(e) => return self.unreadable(&e.to_string()),
+        };
+        let raw = match raw {
+            Some(raw) => raw,
+            None => return self.unreadable("not valid UTF-8 or UTF-16 text"),
         };
         let parsed = serde_json::from_str::<Value>(raw.trim_start_matches('\u{feff}'))
             .map_err(|e| e.to_string())
@@ -628,11 +633,42 @@ impl Store {
         }
     }
 
+    /// The file exists but can't be read or decoded: keep it untouched (a
+    /// copy is made when possible) and run on defaults without saving over it.
+    fn unreadable(&self, why: &str) -> Loaded {
+        let backup = self.dir.join(format!("config.broken-{}.json", new_id()));
+        let _ = fs::copy(&self.file, &backup);
+        log::error!("config unreadable ({why}); backup attempted at {}", backup.display());
+        Loaded {
+            config: Config::default(),
+            notice: Some(format!(
+                "Your config file couldn't be read ({why}). It was left in place (backup: {}) and defaults were loaded; edits won't be saved until you fix or remove it.",
+                backup.display()
+            )),
+        }
+    }
+
     /// Write atomically so a crash mid-save can never leave a truncated file.
     pub fn save(&self, cfg: &Config) -> Result<(), String> {
         fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
         let raw = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
         atomic_write(&self.file, raw.as_bytes()).map_err(|e| e.to_string())
+    }
+}
+
+/// UTF-8 (BOM optional) or UTF-16 LE/BE with BOM, as Notepad and PowerShell can produce.
+fn decode_text(bytes: &[u8]) -> Option<String> {
+    let utf16 = |rest: &[u8], le: bool| {
+        let units: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|c| if le { u16::from_le_bytes([c[0], c[1]]) } else { u16::from_be_bytes([c[0], c[1]]) })
+            .collect();
+        String::from_utf16(&units).ok()
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, true),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, false),
+        _ => String::from_utf8(bytes.to_vec()).ok(),
     }
 }
 
@@ -714,6 +750,28 @@ fn extract_json(text: &str) -> Option<&str> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn utf16_config_is_decoded_not_overwritten() {
+        let dir = std::env::temp_dir().join(format!("mf-test-{}", new_id()));
+        fs::create_dir_all(&dir).unwrap();
+        let store = Store::new(dir.clone());
+        let mut cfg = Config::default();
+        cfg.profiles[0].name = "Utf16Marker".into();
+        let json = serde_json::to_string(&cfg).unwrap();
+        let mut bytes = vec![0xFF, 0xFE];
+        bytes.extend(json.encode_utf16().flat_map(|u| u.to_le_bytes()));
+        fs::write(&store.file, &bytes).unwrap();
+        let loaded = store.load();
+        assert_eq!(loaded.config.profiles[0].name, "Utf16Marker");
+        assert_eq!(fs::read(&store.file).unwrap(), bytes);
+        // Undecodable content must be preserved, never replaced by defaults.
+        fs::write(&store.file, [0xFF, 0xFE, 0x00]).unwrap();
+        let loaded = store.load();
+        assert!(loaded.notice.is_some());
+        assert_eq!(fs::read(&store.file).unwrap(), [0xFF, 0xFE, 0x00]);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn default_config_is_valid() {
