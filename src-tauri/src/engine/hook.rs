@@ -20,7 +20,8 @@ use std::time::Instant;
 use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{
-    GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
@@ -150,6 +151,8 @@ struct State {
     mouse_hook: HHOOK,
     foreground_hook: HWINEVENTHOOK,
     last_foreground: String,
+    /// (hwnd, belongs to our own process) for the last foreground window seen.
+    own_window_cache: (usize, bool),
 }
 
 thread_local! {
@@ -186,6 +189,7 @@ impl State {
         if let Some(a) = self.active.get(&key) {
             return a.suppressed;
         }
+        let own_focused = self.own_window_focused();
         let pause = self.table.pause;
         let entries = self.table.by_key.get(&key);
         if pause.map_or(true, |p| p.key != key) && entries.is_none() {
@@ -198,6 +202,10 @@ impl State {
             return true;
         }
         let Some(entries) = entries else { return false };
+        // Macros rest while MacroForge itself is focused (typing in its fields, etc.).
+        if own_focused {
+            return false;
+        }
         let entry = entries
             .iter()
             .find(|e| e.mods == mods)
@@ -207,6 +215,19 @@ impl State {
         self.active.insert(key, Active { generation, slot: Some(slot), suppressed: block });
         self.send(HookEvent::Trigger { generation, slot, down: true, at: Instant::now() });
         block
+    }
+
+    /// True when the foreground window belongs to this process. Cached per
+    /// window handle, so the common case is one cheap GetForegroundWindow call.
+    fn own_window_focused(&mut self) -> bool {
+        let hwnd = unsafe { GetForegroundWindow() };
+        let key = hwnd as usize;
+        if self.own_window_cache.0 != key {
+            let mut pid = 0u32;
+            unsafe { GetWindowThreadProcessId(hwnd, &mut pid) };
+            self.own_window_cache = (key, !hwnd.is_null() && pid == unsafe { GetCurrentProcessId() });
+        }
+        self.own_window_cache.1
     }
 
     fn on_capture_input(&mut self, key: KeyId, down: bool) -> bool {
@@ -453,6 +474,7 @@ impl HookHandle {
                         mouse_hook: std::ptr::null_mut(),
                         foreground_hook: std::ptr::null_mut(),
                         last_foreground: String::new(),
+                        own_window_cache: (0, false),
                     })
                 });
                 let _ = ready_tx.send(Ok(thread_id));

@@ -81,9 +81,10 @@ let stopWindowCapture: (() => void) | null = null;
 
 /**
  * Capture comes from two sources: the engine's global hook (sees every key and
- * mouse button, and swallows it) and the window's own key events. Windows
- * doesn't deliver low-level hook events while MacroForge itself is focused, so
- * the window listener covers that case. Whichever reports first wins.
+ * mouse button, and swallows it) and the window's own key events. The window
+ * listener covers the case where the hook doesn't see the key. Whichever
+ * reports first wins. (Triggers themselves are ignored by the engine while
+ * MacroForge is focused; capture is the exception.)
  */
 function settleCapture(chord: string) {
   const req = activeCapture;
