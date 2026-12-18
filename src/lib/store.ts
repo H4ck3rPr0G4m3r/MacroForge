@@ -225,7 +225,7 @@ export const useStore = create<State>()((set, get) => {
       const prev = past[past.length - 1];
       if (!prev || !config) return;
       lastEdit = { key: "", at: 0 };
-      set({ config: prev, past: past.slice(0, -1), future: [config, ...future] });
+      set({ config: prev, past: past.slice(0, -1), future: [config, ...future], ...reconcile(prev, get()) });
       scheduleSave();
     },
 
@@ -234,7 +234,7 @@ export const useStore = create<State>()((set, get) => {
       const next = future[0];
       if (!next || !config) return;
       lastEdit = { key: "", at: 0 };
-      set({ config: next, past: [...past, config], future: future.slice(1) });
+      set({ config: next, past: [...past, config], future: future.slice(1), ...reconcile(next, get()) });
       scheduleSave();
     },
 
@@ -365,6 +365,18 @@ export const useStore = create<State>()((set, get) => {
 });
 
 /** The profile currently shown in the editor. */
+/** After undo/redo the selected profile/macro may no longer exist; fall back to the active profile / first macro. */
+export function reconcile(
+  cfg: Config,
+  sel: { profileId: string; macroId: string | null },
+): { profileId: string; macroId: string | null } {
+  let profile = profileOf(cfg, sel.profileId);
+  if (!profile) profile = profileOf(cfg, cfg.active_profile) ?? cfg.profiles[0];
+  if (!profile) return { profileId: sel.profileId, macroId: null };
+  const macroId = profile.macros.some((m) => m.id === sel.macroId) ? sel.macroId : (profile.macros[0]?.id ?? null);
+  return { profileId: profile.id, macroId };
+}
+
 export function useProfile(): Profile | undefined {
   return useStore((s) => s.config?.profiles.find((p) => p.id === s.profileId));
 }
