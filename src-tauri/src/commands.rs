@@ -26,6 +26,12 @@ pub struct Snapshot {
     elevated: bool,
 }
 
+/// Called by the UI once pending edits are saved (tray Quit).
+#[tauri::command]
+pub fn quit_app(app: AppHandle) {
+    crate::quit(&app);
+}
+
 #[tauri::command]
 pub fn get_snapshot(app: AppHandle, state: State<AppState>) -> Snapshot {
     Snapshot {
