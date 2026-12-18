@@ -6,6 +6,7 @@ authors = ["Nagy Péter Zalán <nagy.peter.zalan@gmail.com>"]
 edition = "2021"
 rust-version = "1.80"
 publish = false
+license-file = "../LICENSE"
 
 [lib]
 name = "macroforge_lib"
