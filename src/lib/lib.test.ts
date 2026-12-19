@@ -84,3 +84,17 @@ describe("new macro drafts", () => {
     expect(res.issues.map((i) => i.message)).toEqual(["no key set", "has no actions yet"]);
   });
 });
+
+describe("undo/redo selection", () => {
+  it("falls back when the selected profile or macro no longer exists", async () => {
+    const { reconcile } = await import("./store");
+    const m = newMacro();
+    const cfg = {
+      active_profile: "a",
+      profiles: [{ id: "a", name: "A", macros: [m] }],
+    } as unknown as Config;
+    expect(reconcile(cfg, { profileId: "gone", macroId: "x" })).toEqual({ profileId: "a", macroId: m.id });
+    expect(reconcile(cfg, { profileId: "a", macroId: "gone" })).toEqual({ profileId: "a", macroId: m.id });
+    expect(reconcile(cfg, { profileId: "a", macroId: m.id })).toEqual({ profileId: "a", macroId: m.id });
+  });
+});

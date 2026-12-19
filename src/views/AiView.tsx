@@ -14,6 +14,16 @@ const EXAMPLES = [
   "Tap Q to quick-swap weapons, hold Q to drop the weapon",
 ];
 
+/** Run/Open actions launch programs or files, so an imported macro with them must be enabled deliberately. */
+function risky(m: Macro): string[] {
+  const out: string[] = [];
+  for (const a of [...m.actions, ...m.tap, ...m.hold, ...m.double_tap, ...m.release]) {
+    if (a.type === "run") out.push(`Run: ${[a.command, ...a.args].join(" ")}`);
+    else if (a.type === "open") out.push(`Open: ${a.target}`);
+  }
+  return out;
+}
+
 export function AiView() {
   const profile = useProfile();
   const keys = useStore((s) => s.keys);
@@ -74,11 +84,11 @@ export function AiView() {
 
   const importNow = () => {
     // Macros whose trigger is already taken come in switched off rather than clashing.
-    const list: Macro[] = chosen.map((r) => (r.clash ? { ...r.m, enabled: false } : r.m));
+    const list: Macro[] = chosen.map((r) => (r.clash || risky(r.m).length ? { ...r.m, enabled: false } : r.m));
     addMacros(list);
-    const off = chosen.filter((r) => r.clash).length;
+    const off = chosen.filter((r) => r.clash || risky(r.m).length).length;
     toast(
-      `Added ${list.length} macro${list.length === 1 ? "" : "s"} to ${profile?.name}.${off ? ` ${off} switched off because the key is already used.` : ""}`,
+      `Added ${list.length} macro${list.length === 1 ? "" : "s"} to ${profile?.name}.${off ? ` ${off} switched off (key already used, or it runs programs).` : ""}`,
     );
     setAnswer("");
   };
@@ -176,6 +186,16 @@ export function AiView() {
                       ) : (
                         <span className="sub">
                           {MODES[m.mode].label}, {actionCount(m)} {actionCount(m) === 1 ? "step" : "steps"}
+                        </span>
+                      )}
+                      {!errors.length && risky(m).length > 0 && (
+                        <span className="sub err" style={{ display: "block" }}>
+                          Runs programs on your PC. Added switched off; check before enabling.
+                          {risky(m).map((c, j) => (
+                            <code key={j} className="mono" style={{ display: "block" }}>
+                              {c}
+                            </code>
+                          ))}
                         </span>
                       )}
                     </span>

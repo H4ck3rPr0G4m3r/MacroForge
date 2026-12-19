@@ -316,7 +316,8 @@ function TestButton({ m }: { m: Macro }) {
       clearInterval(pending.current.timer);
       setCount(null);
       try {
-        await (await getBackend()).testMacro(m, part);
+        const cur = useStore.getState().config?.profiles.flatMap((p) => p.macros).find((x) => x.id === m.id);
+        await (await getBackend()).testMacro(cur ?? m, part);
       } catch (err) {
         toast(`Test failed: ${errorMessage(err)}`, "error");
       }
@@ -405,6 +406,7 @@ export function MacroEditor() {
   const config = useStore((s) => s.config);
   const allIssues = useStore((s) => s.issues);
   const running = useStore((s) => s.status?.running ?? []);
+  const toast = useStore((s) => s.toast);
   const { editMacro, duplicateMacro, deleteMacro } = useStore.getState();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -433,6 +435,16 @@ export function MacroEditor() {
           onChange={(e) => editMacro(m.id, (x) => (x.name = e.target.value), "name")}
         />
         {running.includes(m.id) && <span className="tag accent">Running</span>}
+        {running.length > 0 && (
+          <button
+            type="button"
+            className="btn small danger"
+            title="Stop all running macros"
+            onClick={() => void getBackend().then((b) => b.stopAll()).catch((err) => toast(`Stop failed: ${errorMessage(err)}`, "error"))}
+          >
+            Stop
+          </button>
+        )}
         <label className="row help" style={{ gap: 8, cursor: "pointer" }}>
           <Switch checked={m.enabled} label="Enabled" onChange={(v) => editMacro(m.id, (x) => (x.enabled = v))} />
           {m.enabled ? "On" : "Off"}
