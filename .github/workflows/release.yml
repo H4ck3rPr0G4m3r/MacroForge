@@ -33,10 +33,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: MacroForge ${{ github.ref_name }}
+          releaseName: MacroForge - ${{ github.ref_name }}
           releaseBody: |
             **Download `MacroForge_*_x64-setup.exe`** and run it. No admin rights needed.
-            Prefer no install? Grab `MacroForge-portable.exe` instead.
+            Prefer no install? Grab `MacroForge_*_x64-portable.exe` instead.
 
             Windows may show a SmartScreen warning because the app isn't code-signed yet: click "More info" then "Run anyway".
           releaseDraft: false
@@ -47,5 +47,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cp src-tauri/target/release/macroforge.exe MacroForge-portable.exe
-          gh release upload "${{ github.ref_name }}" MacroForge-portable.exe --clobber
+          portable="MacroForge_${GITHUB_REF_NAME#v}_x64-portable.exe"
+          cp src-tauri/target/release/macroforge.exe "$portable"
+          gh release upload "${{ github.ref_name }}" "$portable" --clobber
