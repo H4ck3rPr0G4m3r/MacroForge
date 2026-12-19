@@ -57,6 +57,22 @@ function useCloseGuard() {
   }, []);
 }
 
+/** Tray "Quit": save pending edits, then tell the backend to exit. */
+function useQuitFlush() {
+  useEffect(() => {
+    if (!inTauri) return;
+    let unlisten: (() => void) | undefined;
+    void import("@tauri-apps/api/event").then(async ({ listen }) => {
+      unlisten = await listen("app://flush-and-quit", async () => {
+        await useStore.getState().flush().catch(() => {});
+        const { invoke } = await import("@tauri-apps/api/core");
+        await invoke("quit_app");
+      });
+    });
+    return () => unlisten?.();
+  }, []);
+}
+
 function Loading() {
   return (
     <div className="shell" aria-busy="true">
@@ -101,6 +117,7 @@ export default function App() {
   const view = useStore((s) => s.view);
   useShortcuts();
   useCloseGuard();
+  useQuitFlush();
 
   useEffect(() => {
     void useStore.getState().init();

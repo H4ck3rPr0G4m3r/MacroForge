@@ -69,7 +69,21 @@ pub fn show_main_window(app: &AppHandle) {
     }
 }
 
-fn quit(app: &AppHandle) {
+/// Tray "Quit": ask the window to flush its debounced edits and call
+/// `quit_app`; if no window answers in time (or none is open), quit anyway.
+fn request_quit(app: &AppHandle) {
+    if app.get_webview_window(MAIN_WINDOW).is_none() {
+        return quit(app);
+    }
+    let _ = app.emit_to(MAIN_WINDOW, "app://flush-and-quit", ());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        quit(&app);
+    });
+}
+
+pub(crate) fn quit(app: &AppHandle) {
     if let Some(state) = app.try_state::<AppState>() {
         state.engine.shutdown();
     }
@@ -102,7 +116,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                     state.engine.send(Msg::StopAll);
                 }
             }
-            "quit" => quit(app),
+            "quit" => request_quit(app),
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
@@ -164,6 +178,7 @@ pub fn run() {
         ))
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,
+            commands::quit_app,
             commands::validate_config,
             commands::save_config,
             commands::parse_import,
